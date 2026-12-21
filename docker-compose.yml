@@ -1,0 +1,25 @@
+
+services:
+  notification-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: internship-notification-server
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: internship-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - internship-sql-data:/var/opt/mssql
+    restart: unless-stopped
+
+volumes:
+  internship-sql-data:

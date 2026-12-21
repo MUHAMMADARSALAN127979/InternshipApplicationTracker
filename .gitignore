@@ -1,0 +1,20 @@
+
+# Environment secrets
+.env
+.env.*
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# .NET build output
+**/bin/
+**/obj/
+
+# Temporary files
+*.log
+*.tmp
+
+# Test results
+TestResults/

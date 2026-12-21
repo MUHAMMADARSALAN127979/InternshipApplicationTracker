@@ -1,0 +1,30 @@
+
+name: .NET Build and Test
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore InternshipApplicationTracker.slnx
+
+      - name: Build solution
+        run: dotnet build InternshipApplicationTracker.slnx --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test InternshipApplicationTracker.slnx --configuration Release --no-build
