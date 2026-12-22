@@ -1,21 +1,28 @@
 
-name: .NET Build and Test
+name: Internship Tracker CI-CD
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "master", "main" ]
+    tags:
+      - "v*"
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "master", "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  build-and-test:
+  build-test-publish:
+    name: Build, Test and Publish
     runs-on: windows-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8
+      - name: Setup .NET SDK 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -27,4 +34,65 @@ jobs:
         run: dotnet build InternshipApplicationTracker.slnx --configuration Release --no-restore
 
       - name: Run tests
-        run: dotnet test InternshipApplicationTracker.slnx --configuration Release --no-build
+        run: dotnet test InternshipApplicationTracker.slnx --configuration Release --no-build --verbosity normal
+
+      - name: Publish Windows Forms application
+        run: >
+          dotnet publish InternshipTracker.UI/InternshipTracker.UI.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          --output artifacts/InternshipTracker-UI
+
+      - name: Publish Notification Server
+        run: >
+          dotnet publish InternshipTracker.NotificationServer/InternshipTracker.NotificationServer.csproj
+          --configuration Release
+          --output artifacts/NotificationServer
+
+      - name: Package application
+        shell: pwsh
+        run: |
+          Compress-Archive `
+            -Path artifacts/InternshipTracker-UI/* `
+            -DestinationPath InternshipTracker-Windows.zip
+
+          Compress-Archive `
+            -Path artifacts/NotificationServer/* `
+            -DestinationPath NotificationServer.zip
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: InternshipTracker-Windows
+          path: InternshipTracker-Windows.zip
+          retention-days: 30
+
+      - name: Upload Notification Server
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotificationServer
+          path: NotificationServer.zip
+          retention-days: 30
+
+  release:
+    name: Create GitHub Release
+    runs-on: windows-latest
+    needs: build-test-publish
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/InternshipTracker-Windows/InternshipTracker-Windows.zip
+            release-assets/NotificationServer/NotificationServer.zip
+          generate_release_notes: true
