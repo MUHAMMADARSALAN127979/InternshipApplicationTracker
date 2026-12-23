@@ -52,12 +52,13 @@ public class SelectionCapacityService
 
         var previousStatus = application.Status;
 
-        bool selected = await _repository.TrySelectApplicationAsync(
-            applicationId,
-            employerCompanyId,
-            changedByUserId,
-            remarks,
-            _dateTimeProvider.UtcNow);
+        bool selected =
+            await _repository.TrySelectApplicationAsync(
+                applicationId,
+                employerCompanyId,
+                changedByUserId,
+                remarks,
+                _dateTimeProvider.UtcNow);
 
         if (!selected)
         {
@@ -67,6 +68,7 @@ public class SelectionCapacityService
 
         var notification = JsonSerializer.Serialize(new
         {
+            UserId = application.Student.UserId,
             ApplicationId = applicationId,
             PreviousStatus = previousStatus.ToString(),
             NewStatus = ApplicationStatus.Selected.ToString(),

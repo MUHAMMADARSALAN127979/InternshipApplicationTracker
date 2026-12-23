@@ -1,4 +1,6 @@
 ﻿
+using System;
+using System.IO;
 using System.Security.Cryptography;
 using InternshipTracker.Business.Abstractions;
 using InternshipTracker.Domain.Entities;
@@ -40,6 +42,11 @@ public class ApplicationSubmissionService
         if (!internship.IsApproved || !internship.IsActive)
             throw new InvalidOperationException(
                 "This internship is not available for applications.");
+
+        // Check remaining internship positions.
+        if (internship.AvailablePositions <= 0)
+            throw new InvalidOperationException(
+                "This internship has no available positions.");
 
         var submissionTime = _dateTimeProvider.UtcNow;
 

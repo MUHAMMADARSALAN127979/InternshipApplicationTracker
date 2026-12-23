@@ -1,4 +1,5 @@
 ﻿
+using System;
 using System.Text.Json;
 using InternshipTracker.Business.Abstractions;
 using InternshipTracker.Domain.Entities;
@@ -21,11 +22,20 @@ public class ApplicationReviewService
         IDateTimeProvider dateTimeProvider,
         INotificationPublisher notificationPublisher)
     {
-        _repository = repository;
-        _statusService = statusService;
-        _authorization = authorization;
-        _dateTimeProvider = dateTimeProvider;
-        _notificationPublisher = notificationPublisher;
+        _repository = repository ??
+            throw new ArgumentNullException(nameof(repository));
+
+        _statusService = statusService ??
+            throw new ArgumentNullException(nameof(statusService));
+
+        _authorization = authorization ??
+            throw new ArgumentNullException(nameof(authorization));
+
+        _dateTimeProvider = dateTimeProvider ??
+            throw new ArgumentNullException(nameof(dateTimeProvider));
+
+        _notificationPublisher = notificationPublisher ??
+            throw new ArgumentNullException(nameof(notificationPublisher));
     }
 
     public async Task ReviewApplicationAsync(
@@ -35,37 +45,58 @@ public class ApplicationReviewService
         ApplicationStatus newStatus,
         string? remarks)
     {
-        var application = await _repository.GetByIdAsync(applicationId);
+        if (applicationId <= 0)
+            throw new ArgumentException("Invalid application ID.");
+
+        if (employerCompanyId <= 0)
+            throw new ArgumentException("Invalid employer company ID.");
+
+        if (changedByUserId <= 0)
+            throw new ArgumentException("Invalid employer user ID.");
+
+        var application =
+            await _repository.GetByIdAsync(applicationId);
 
         if (application == null)
-            throw new InvalidOperationException("Application not found.");
+        {
+            throw new InvalidOperationException(
+                "Application not found.");
+        }
 
         if (!_authorization.CanAccessApplication(
-            application, employerCompanyId))
+            application,
+            employerCompanyId))
         {
             throw new UnauthorizedAccessException(
                 "You cannot access this application.");
         }
 
         if (newStatus == ApplicationStatus.Withdrawn)
+        {
             throw new InvalidOperationException(
                 "Employers cannot withdraw student applications.");
+        }
+
+        if (newStatus == ApplicationStatus.Selected)
+        {
+            throw new InvalidOperationException(
+                "Use the selection capacity workflow to select a candidate.");
+        }
 
         var previousStatus = application.Status;
 
         if (!_statusService.IsValidTransition(
-            previousStatus, newStatus))
+            previousStatus,
+            newStatus))
         {
             throw new InvalidOperationException(
                 $"Invalid status transition: {previousStatus} to {newStatus}.");
         }
 
-        if (newStatus == ApplicationStatus.Selected)
-            throw new InvalidOperationException(
-                "Use the selection capacity workflow to select a candidate.");
+        var currentTime = _dateTimeProvider.UtcNow;
 
         application.Status = newStatus;
-        application.UpdatedAt = _dateTimeProvider.UtcNow;
+        application.UpdatedAt = currentTime;
 
         var history = new StatusHistory
         {
@@ -74,7 +105,7 @@ public class ApplicationReviewService
             NewStatus = newStatus,
             Remarks = remarks,
             ChangedByUserId = changedByUserId,
-            ChangedAt = _dateTimeProvider.UtcNow
+            ChangedAt = currentTime
         };
 
         await _repository.AddStatusHistoryAsync(history);
@@ -82,6 +113,7 @@ public class ApplicationReviewService
 
         var notification = JsonSerializer.Serialize(new
         {
+            UserId = application.Student.UserId,
             ApplicationId = application.Id,
             PreviousStatus = previousStatus.ToString(),
             NewStatus = newStatus.ToString(),

@@ -1,32 +1,77 @@
 ﻿
-using System.Net.Sockets;
+using System;
 using System.IO;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace InternshipTracker.UI.Services;
 
-public class NotificationClient
+public class NotificationClient : IDisposable
 {
     private TcpClient? _client;
     private CancellationTokenSource? _cts;
 
     public event Action<string>? NotificationReceived;
 
-    public async Task ConnectAsync(string host = "127.0.0.1", int port = 5000)
+    public async Task ConnectAsync(
+        string notificationToken,
+        string host = "127.0.0.1",
+        int port = 5000)
     {
+        if (string.IsNullOrWhiteSpace(notificationToken))
+        {
+            throw new ArgumentException(
+                "Notification token is required.",
+                nameof(notificationToken));
+        }
+
+        Disconnect();
+
         _client = new TcpClient();
-        await _client.ConnectAsync(host, port);
 
-        _cts = new CancellationTokenSource();
+        try
+        {
+            await _client.ConnectAsync(host, port);
 
-        _ = ReceiveNotificationsAsync(_cts.Token);
+            _cts = new CancellationTokenSource();
+
+            NetworkStream stream = _client.GetStream();
+
+            // Register using the signed token.
+            string registrationMessage =
+                $"REGISTER|{notificationToken}\n";
+
+            byte[] registrationData =
+                Encoding.UTF8.GetBytes(registrationMessage);
+
+            await stream.WriteAsync(
+                registrationData,
+                _cts.Token);
+
+            // Start receiving notifications.
+            _ = ReceiveNotificationsAsync(_cts.Token);
+        }
+        catch
+        {
+            Disconnect();
+            throw;
+        }
     }
 
-    private async Task ReceiveNotificationsAsync(CancellationToken token)
+    private async Task ReceiveNotificationsAsync(
+        CancellationToken token)
     {
         try
         {
-            using NetworkStream stream = _client!.GetStream();
-            using StreamReader reader = new StreamReader(stream);
+            if (_client == null)
+                return;
+
+            using NetworkStream stream = _client.GetStream();
+
+            using StreamReader reader =
+                new StreamReader(stream, Encoding.UTF8);
 
             while (!token.IsCancellationRequested)
             {
@@ -40,22 +85,42 @@ public class NotificationClient
         }
         catch (OperationCanceledException)
         {
-            // Connection was stopped.
+            // Expected when the dashboard closes.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected when the connection is disposed.
         }
         catch (Exception ex)
         {
-            NotificationReceived?.Invoke($"Connection error: {ex.Message}");
+            if (!token.IsCancellationRequested)
+            {
+                NotificationReceived?.Invoke(
+                    $"Connection error: {ex.Message}");
+            }
         }
     }
 
     public void Disconnect()
     {
-        _cts?.Cancel();
-        _client?.Close();
-        _cts?.Dispose();
-        _client?.Dispose();
+        try
+        {
+            _cts?.Cancel();
 
-        _cts = null;
-        _client = null;
+            _client?.Close();
+            _client?.Dispose();
+
+            _cts?.Dispose();
+        }
+        finally
+        {
+            _cts = null;
+            _client = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        Disconnect();
     }
 }

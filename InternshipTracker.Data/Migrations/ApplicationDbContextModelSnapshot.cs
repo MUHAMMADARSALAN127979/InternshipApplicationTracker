@@ -224,7 +224,10 @@ namespace InternshipTracker.Data.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.ToTable("Internships");
+                    b.ToTable("Internships", t =>
+                        {
+                            t.HasCheckConstraint("CK_Internships_AvailablePositions_NonNegative", "[AvailablePositions] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("InternshipTracker.Domain.Entities.Interview", b =>
@@ -297,6 +300,8 @@ namespace InternshipTracker.Data.Migrations
 
                     b.HasIndex("ApplicationId");
 
+                    b.HasIndex("ChangedByUserId");
+
                     b.ToTable("StatusHistories");
                 });
 
@@ -323,7 +328,7 @@ namespace InternshipTracker.Data.Migrations
 
                     b.Property<string>("StudentNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -332,6 +337,9 @@ namespace InternshipTracker.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StudentNumber")
+                        .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -352,7 +360,7 @@ namespace InternshipTracker.Data.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -377,6 +385,9 @@ namespace InternshipTracker.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique();
+
                     b.ToTable("Users");
                 });
 
@@ -385,13 +396,13 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.Internship", "Internship")
                         .WithMany("Applications")
                         .HasForeignKey("InternshipId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("InternshipTracker.Domain.Entities.Student", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Internship");
@@ -404,7 +415,7 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.Application", "Application")
                         .WithOne()
                         .HasForeignKey("InternshipTracker.Domain.Entities.ApplicationSnapshot", "ApplicationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Application");
@@ -415,13 +426,13 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.Company", "Company")
                         .WithMany("Employers")
                         .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("InternshipTracker.Domain.Entities.User", "User")
                         .WithOne("EmployerProfile")
                         .HasForeignKey("InternshipTracker.Domain.Entities.Employer", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Company");
@@ -434,7 +445,7 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.Company", "Company")
                         .WithMany("Internships")
                         .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Company");
@@ -445,7 +456,7 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.Application", "Application")
                         .WithMany()
                         .HasForeignKey("ApplicationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Application");
@@ -456,7 +467,13 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.Application", "Application")
                         .WithMany()
                         .HasForeignKey("ApplicationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InternshipTracker.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Application");
@@ -467,7 +484,7 @@ namespace InternshipTracker.Data.Migrations
                     b.HasOne("InternshipTracker.Domain.Entities.User", "User")
                         .WithOne("StudentProfile")
                         .HasForeignKey("InternshipTracker.Domain.Entities.Student", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("User");
